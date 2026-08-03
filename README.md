@@ -128,6 +128,21 @@ unicidad se define sobre `(parent_id, codigo)`, no sobre `codigo` solo. La funci
 porque hacerlo violaría el criterio de aceptación "importar el Excel completo sin errores no
 controlados". El importador es idempotente: una segunda ejecución no crea filas nuevas.
 
+## Fase 2 — Comprobantes (RC/RV): hallazgos de calidad de datos
+
+- **`Base + IGV = Importe Total` cuadra al 100%** en las 760 filas de `RC` y las 5136 filas de
+  `RV` (tolerancia 0.02), verificado antes de programar el importador. `RC` tiene tres pares
+  Base/IGV (operación gravada / gravada-y-no-gravada / no gravada) más adquisiciones no
+  gravadas, ISC y otros tributos; `RV` sólo un par Base/IGV más exportación, exonerada e
+  inafecta. La regla se implementa en `domain.comprobante.cuadra_totales` y se guarda por fila
+  (`cuadra: bool`) para poder auditar sin recalcular.
+- **`Cuo` no es una clave natural confiable**: colisiona entre comprobantes genuinamente
+  distintos (1 caso en RC, 28 en RV — mismo Cuo, distinto cliente/serie/fecha). La clave natural
+  real, verificada única sobre el 100% de las filas de ambas hojas, es
+  `(tipo_comprobante, serie, numero, numero_doc_identidad)`; esa es la restricción `UNIQUE` usada
+  para la idempotencia del importador, no `cuo` (que se conserva como campo indexado, no único,
+  para trazabilidad).
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -141,7 +156,7 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 
 - [x] Fase 0 — Exploración y andamiaje
 - [x] Fase 1 — Plan de cuentas
-- [ ] Fase 2 — Comprobantes (RC/RV)
+- [x] Fase 2 — Comprobantes (RC/RV)
 - [ ] Fase 3 — Libro Mayor y mayorización
 - [ ] Fase 4 — Balance de Comprobación
 - [ ] Fase 5 — Estados financieros

@@ -6,10 +6,16 @@ tablas al generar migraciones con autogenerate.
 
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, UniqueConstraint
+from datetime import date
+from decimal import Decimal
+from typing import Annotated
+
+from sqlalchemy import ForeignKey, Numeric, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from sistema_contable.infrastructure.db.base import Base
+
+Importe = Annotated[Decimal, mapped_column(Numeric(14, 2))]
 
 
 class Cuenta(Base):
@@ -37,3 +43,79 @@ class Cuenta(Base):
 
     def __repr__(self) -> str:
         return f"Cuenta(codigo={self.codigo!r}, nivel={self.nivel}, nombre={self.nombre!r})"
+
+
+class ComprobanteCompra(Base):
+    """Fila del Registro de Compras (`RC`, formato PLE-SUNAT).
+
+    `cuo` no es único por sí solo en el Excel real (colisiona entre series distintas);
+    la clave natural del comprobante es (tipo_comprobante, serie, numero,
+    numero_doc_identidad), verificada única sobre las 760 filas reales.
+    """
+
+    __tablename__ = "comprobante_compra"
+    __table_args__ = (
+        UniqueConstraint(
+            "tipo_comprobante", "serie", "numero", "numero_doc_identidad", name="uq_rc_comprobante"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cuo: Mapped[str] = mapped_column(index=True)
+    fecha_emision: Mapped[date]
+    fecha_vencimiento: Mapped[date | None] = mapped_column(default=None)
+    tipo_comprobante: Mapped[str]
+    serie: Mapped[str]
+    dua_dsi: Mapped[str | None] = mapped_column(default=None)
+    numero: Mapped[str]
+    tipo_doc_identidad: Mapped[str]
+    numero_doc_identidad: Mapped[str]
+    razon_social: Mapped[str]
+    base_op_gravada: Mapped[Importe]
+    igv_op_gravada: Mapped[Importe]
+    base_op_gravada_y_no_gravada: Mapped[Importe]
+    igv_op_gravada_y_no_gravada: Mapped[Importe]
+    base_op_no_gravada: Mapped[Importe]
+    igv_op_no_gravada: Mapped[Importe]
+    valor_no_gravadas: Mapped[Importe]
+    isc: Mapped[Importe]
+    otros_tributos: Mapped[Importe]
+    importe_total: Mapped[Importe]
+    tipo_cambio: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), default=None)
+    cuadra: Mapped[bool] = mapped_column(default=True)
+
+
+class ComprobanteVenta(Base):
+    """Fila del Registro de Ventas (`RV`, formato PLE-SUNAT).
+
+    Misma observación que `ComprobanteCompra`: la clave natural es (tipo_comprobante,
+    serie, numero, numero_doc_identidad), única sobre las 5136 filas reales.
+    """
+
+    __tablename__ = "comprobante_venta"
+    __table_args__ = (
+        UniqueConstraint(
+            "tipo_comprobante", "serie", "numero", "numero_doc_identidad", name="uq_rv_comprobante"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cuo: Mapped[str] = mapped_column(index=True)
+    fecha_emision: Mapped[date]
+    fecha_vencimiento: Mapped[date | None] = mapped_column(default=None)
+    tipo_comprobante: Mapped[str]
+    serie: Mapped[str]
+    numero: Mapped[str]
+    tipo_doc_identidad: Mapped[str]
+    numero_doc_identidad: Mapped[str]
+    razon_social: Mapped[str]
+    valor_facturado_exportacion: Mapped[Importe]
+    base_imponible_gravada: Mapped[Importe]
+    exonerada: Mapped[Importe]
+    inafecta: Mapped[Importe]
+    isc: Mapped[Importe]
+    igv: Mapped[Importe]
+    otros_tributos: Mapped[Importe]
+    importe_total: Mapped[Importe]
+    tipo_cambio: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), default=None)
+    cuadra: Mapped[bool] = mapped_column(default=True)
