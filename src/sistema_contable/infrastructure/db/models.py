@@ -85,6 +85,31 @@ class ComprobanteCompra(Base):
     cuadra: Mapped[bool] = mapped_column(default=True)
 
 
+class Movimiento(Base):
+    """Fila del Libro Mayor (hoja `LM May-26`): un movimiento de débito o crédito.
+
+    `item` es el correlativo de fila de la propia hoja (1..47106, verificado único y
+    secuencial); se usa como clave de idempotencia de este importador.
+    """
+
+    __tablename__ = "movimiento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item: Mapped[int] = mapped_column(unique=True, index=True)
+    cuenta_id: Mapped[int] = mapped_column(ForeignKey("cuenta.id"), index=True)
+    fecha: Mapped[date]
+    numero: Mapped[str]
+    tipo: Mapped[str]
+    descripcion: Mapped[str]
+    debito: Mapped[Importe]
+    credito: Mapped[Importe]
+    ficha: Mapped[str | None] = mapped_column(default=None)
+    documento: Mapped[str | None] = mapped_column(default=None)
+    mes: Mapped[str]
+
+    cuenta: Mapped[Cuenta] = relationship()
+
+
 class ComprobanteVenta(Base):
     """Fila del Registro de Ventas (`RV`, formato PLE-SUNAT).
 

@@ -10,6 +10,7 @@ from sistema_contable.application.importar_comprobantes import (
     importar_registro_compras,
     importar_registro_ventas,
 )
+from sistema_contable.application.importar_libro_mayor import importar_libro_mayor
 from sistema_contable.application.importar_plan_cuentas import importar_plan_cuentas
 from sistema_contable.config import settings
 from sistema_contable.infrastructure.db.session import SessionLocal
@@ -35,6 +36,14 @@ def main() -> None:
         print(
             f"Registro de Ventas:  {resultado_rv.creados} creados, "
             f"{len(resultado_rv.no_cuadran)} no cuadran"
+        )
+
+        resultado_lm = importar_libro_mayor(db, settings.excel_path)
+        db.commit()
+        print(
+            f"Libro Mayor: {resultado_lm.creados} movimientos creados, "
+            f"{len(resultado_lm.analiticas_no_encontradas)} analíticas no encontradas, "
+            f"{len(resultado_lm.partidas_invalidas)} partidas inválidas"
         )
 
 

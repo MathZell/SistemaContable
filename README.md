@@ -143,6 +143,22 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
   para la idempotencia del importador, no `cuo` (que se conserva como campo indexado, no único,
   para trazabilidad).
 
+## Fase 3 — Libro Mayor y mayorización
+
+- `LM May-26` tiene **47106 filas de datos** (no 47107: el `max_row` de openpyxl incluye una fila
+  vacía de cierre). Débito y Crédito son mutuamente excluyentes en el 100% de las filas (nunca
+  ambos distintos de cero, nunca ambos cero) y **Σ Débito = Σ Crédito** cuadra exacto tras
+  redondear a centavos (la diferencia cruda en floats es ruido de punto flotante, ~5.6e-08).
+  `Item` es el correlativo de fila (1..47106, secuencial y único) y se usa como clave de
+  idempotencia del importador.
+  La columna `Analítica` (formato `"código - nombre"`) es más confiable que `Cuenta Contable`
+  (que trae un espacio irrompible) para resolver la cuenta: las 159 analíticas distintas usadas
+  en movimientos existen todas en el Plan de Cuentas de la Fase 1 (0 huérfanas).
+- El motor de mayorización (`domain.mayorizacion.SaldoCuenta` +
+  `application.mayorizar.calcular_saldos_por_cuenta`) agrupa los movimientos por analítica y
+  calcula `saldo_deudor`/`saldo_acreedor` como la diferencia entre sumas de débito y crédito —
+  base para el Balance de Comprobación de la Fase 4.
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -157,7 +173,7 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 - [x] Fase 0 — Exploración y andamiaje
 - [x] Fase 1 — Plan de cuentas
 - [x] Fase 2 — Comprobantes (RC/RV)
-- [ ] Fase 3 — Libro Mayor y mayorización
+- [x] Fase 3 — Libro Mayor y mayorización
 - [ ] Fase 4 — Balance de Comprobación
 - [ ] Fase 5 — Estados financieros
 - [ ] Fase 6 — Conciliación y validaciones cruzadas
