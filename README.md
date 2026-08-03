@@ -58,8 +58,22 @@ frontend/               dashboard de reportes (Fase 7)
    ```
 6. Levanta la API:
    ```bash
-   make run              # http://127.0.0.1:8000/salud
+   make run              # http://127.0.0.1:8000/salud — docs interactivas en /docs
    ```
+7. (Opcional) Levanta el dashboard en otra terminal:
+   ```bash
+   make frontend-install   # una vez
+   make frontend-run       # http://127.0.0.1:5173
+   ```
+
+> **Importante después de cada `make migrate`:** las migraciones de Alembic solo cambian el
+> esquema (agregan/quitan columnas), nunca rellenan datos — no pueden, porque el dato sale del
+> Excel, no de la propia base de datos. Si migras una base de datos que ya tenía filas antes de
+> que se agregara una columna nueva (p. ej. `cuenta.categoria_ef`/`seccion_ef` de la Fase 5),
+> esa columna queda en `NULL` hasta que vuelvas a correr `make import` (o el importador
+> específico, como `scripts/importar_pcge.py`) — son todos idempotentes, así que repetirlos no
+> duplica nada. Si un reporte generado (ERI/ESF/BC) te da todo en cero, esto es lo primero a
+> revisar antes de sospechar un bug: `make migrate && make import`.
 
 En PyCharm: abre la carpeta del proyecto, selecciona el intérprete `.venv` que crea `uv sync`
 (Settings → Python Interpreter → Add → Existing → `.venv/bin/python`), y usa las configuraciones
@@ -244,6 +258,34 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 - **ERI por sucursal sigue pendiente** (ver Fase 5): no se encontró en esta fase un campo
   adicional que permita reconstruirlo de forma confiable.
 
+## Fase 7 — API + Dashboard + Exportadores
+
+- **API REST (FastAPI)**, documentación interactiva automática en `/docs`:
+  - `GET /cuentas`, `GET /cuentas/{codigo}` — Plan de cuentas (por defecto solo analíticas
+    imputables, único nivel con código globalmente único, ver hallazgos de la Fase 1).
+  - `GET /comprobantes/compras`, `GET /comprobantes/ventas` — paginados (`limite`/`offset`).
+  - `GET /mayor/{codigo}` — movimientos del Libro Mayor de una cuenta, paginado.
+  - `GET /reportes/{balance-comprobacion,eri,esf}` — JSON; y `.../excel` — descarga `.xlsx`.
+  - `POST /importar` — corre el pipeline completo de importación (idempotente; tarda ~1 min
+    porque procesa el Libro Mayor de forma síncrona en la misma petición).
+- **Exportadores a Excel** (`application/exportar_excel.py`, openpyxl): generan un `.xlsx`
+  real por reporte (encabezados en negrita + filas de datos). Son una versión estructurada
+  y simplificada, no una réplica pixel-a-pixel del formato original — reproducir el formato
+  exacto (fuentes, anchos de columna, fórmulas) del Excel origen se dejó fuera de alcance.
+- **Bug real encontrado y corregido durante esta fase**: las pruebas de la API usan
+  `TestClient`, que ejecuta las peticiones en un hilo aparte; el fixture de sesión SQLite
+  en memoria compartido (`tests/conftest.py`) no estaba preparado para eso y, sin
+  `StaticPool` + `check_same_thread=False`, la conexión se corrompía y hacía fallar en
+  cascada pruebas de *otros* módulos que corrían después en la misma sesión de pytest —
+  no solo las de la API. Corregido y verificado con la suite completa en verde.
+- **Dashboard** (`frontend/`, React + Vite + TypeScript): página única que consulta la API
+  y muestra ERI General, ESF y un resumen del Balance de Comprobación, con botones de
+  descarga a Excel. Verificado en navegador real (Playwright): renderiza los valores
+  correctos y la descarga funciona de punta a punta. No tiene selector de período/sucursal
+  — el dataset actual es de un solo mes y el ERI por sucursal no está disponible (Fase 5);
+  se agregarán cuando haya datos que los respalden, en vez de construir controles que no
+  hacen nada.
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -262,5 +304,5 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 - [x] Fase 4 — Balance de Comprobación
 - [x] Fase 5 — Estados financieros (ERI General y ESF; ERI por sucursal pendiente, ver hallazgos)
 - [x] Fase 6 — Conciliación y validaciones cruzadas
-- [ ] Fase 7 — API + Dashboard + Exportadores
+- [x] Fase 7 — API + Dashboard + Exportadores
 - [ ] Fase 8 — Pulido
