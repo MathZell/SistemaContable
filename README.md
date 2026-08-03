@@ -110,6 +110,24 @@ Sondeado con `scripts/explore_excel.py` (`uv run python scripts/explore_excel.py
 El archivo de origen contiene datos reales de negocio (razones sociales, RUC, importes). Por eso
 `data/*.xlsx` está en `.gitignore`: no se versiona en el repositorio.
 
+## Fase 1 — Plan de cuentas: hallazgo de calidad de datos
+
+Al validar "cada nivel es prefijo del siguiente" contra las 1894 filas reales de `Pcge`
+apareció una inconsistencia real del Excel origen: la columna **"Sub Divis." (nivel 4)** no es
+prefijo de la propia Analítica de su fila en **437 de 1894 filas (~23%)**, sobre todo en cuentas
+de gasto por centro de costo (`94xxx`, `95xxx`...). Además, un mismo código de 5 dígitos de
+Sub Divisionaria puede repetirse bajo distintas Sub Cuentas padre con nombres distintos (p. ej.
+`94200` es a la vez "Remuneraciones" bajo una Sub Cuenta y "Otras Remuneraciones" bajo otra) — el
+código de 5 dígitos **no es único a nivel global** en esta hoja.
+
+Decisión de diseño: el árbol `Cuenta` se construye respetando la cadena Cta→SubCta→Divis→
+SubDivis→Anal **tal como la da cada fila** (no se deriva por truncado de la Analítica), y la
+unicidad se define sobre `(parent_id, codigo)`, no sobre `codigo` solo. La función
+`es_prefijo_valido` del dominio sigue evaluando la consistencia de prefijo, pero solo como
+**diagnóstico** (`advertencias_prefijo` en el resultado de la importación): no rechaza filas,
+porque hacerlo violaría el criterio de aceptación "importar el Excel completo sin errores no
+controlados". El importador es idempotente: una segunda ejecución no crea filas nuevas.
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -122,7 +140,7 @@ El archivo de origen contiene datos reales de negocio (razones sociales, RUC, im
 ## Estado actual
 
 - [x] Fase 0 — Exploración y andamiaje
-- [ ] Fase 1 — Plan de cuentas
+- [x] Fase 1 — Plan de cuentas
 - [ ] Fase 2 — Comprobantes (RC/RV)
 - [ ] Fase 3 — Libro Mayor y mayorización
 - [ ] Fase 4 — Balance de Comprobación
