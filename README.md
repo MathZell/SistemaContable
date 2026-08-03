@@ -181,6 +181,37 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
   desde `Movimiento` (`application.generar_balance_comprobacion`), evitando tener que mantener
   sincronizado un snapshot con los movimientos.
 
+## Fase 5 — Estados financieros (ERI/ESF)
+
+- Pese a que las hojas dicen "Expresado en Miles de Soles", **los valores no están escalados**:
+  coinciden 1:1 con las sumas de mayor en Soles reales (verificado con las cuentas 701111 y
+  691111 antes de programar nada). Es otra etiqueta heredada del Excel origen que no describe
+  los datos reales, como el nombre de empresa inconsistente de la Fase 0; documentado, no
+  corregido en el dato.
+- **El código de cuenta PCGE no siempre determina la sección del estado financiero.** La cuenta
+  `422111` "anticipos a proveedores" está codificada bajo la clase `42` (Cuentas por Pagar,
+  normalmente Pasivo) pero el Excel la clasifica como **Activo** — es un anticipo, no una deuda.
+  Por eso el mapa de la Fase 5 no usa rangos de código de cuenta: usa la clasificación real que
+  ya trae la hoja `Pcge` (columnas `Categoría`/`Elemento`/`Partidas`/`Rubros`), ahora persistida
+  en `cuenta.categoria_ef/seccion_ef/partida_ef/rubro_ef` (poblada solo en analíticas). El mapa
+  líneas→clasificación configurable pedido por la especificación vive en
+  `config/estados_financieros.yaml`.
+- **ERI por sucursal queda fuera de esta fase.** La especificación sugiere identificar la
+  sucursal por el campo `C.Negocio` del Libro Mayor (mapeable a nombre de tienda vía la hoja
+  `Tienda`: `EMP022`→Tienda Pucallpa 1, `EMP023`→Tienda Pucallpa 5, etc.), pero se verificó
+  contrastando contra `ERI PCL 1` que **agrupar los movimientos de la cuenta 701111 por
+  `C.Negocio` y mes no reproduce las cifras mensuales de esa hoja** (además, `C.Negocio` viene
+  vacío en ~60% de las 47106 filas del Libro Mayor). No se encontró en los datos disponibles un
+  campo que permita reconstruir el ERI por sucursal de forma confiable, así que no se implementa
+  un cálculo que no cuadraría; queda documentado como pendiente de investigación (posiblemente
+  requiera cruzar el Libro Mayor con el comprobante de origen en RC/RV, fuera del alcance
+  actual).
+- **ERI General**: `Ingresos de Actividades Ordinarias = S/ 3,745,440.51` y
+  `Utilidad Bruta = S/ 469,574.19`, coinciden con el Excel dentro de tolerancia 0.01.
+- **ESF**: `Total Activo = Total Pasivo y Patrimonio = S/ 5,513,709.84`, `Total Patrimonio =
+  S/ 1,301,841.41`, coinciden con el Excel; se verifica además la identidad contable
+  Activo = Pasivo + Patrimonio sobre los valores generados por el propio sistema.
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -197,7 +228,7 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 - [x] Fase 2 — Comprobantes (RC/RV)
 - [x] Fase 3 — Libro Mayor y mayorización
 - [x] Fase 4 — Balance de Comprobación
-- [ ] Fase 5 — Estados financieros
+- [x] Fase 5 — Estados financieros (ERI General y ESF; ERI por sucursal pendiente, ver hallazgos)
 - [ ] Fase 6 — Conciliación y validaciones cruzadas
 - [ ] Fase 7 — API + Dashboard + Exportadores
 - [ ] Fase 8 — Pulido

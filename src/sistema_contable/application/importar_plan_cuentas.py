@@ -42,21 +42,32 @@ def importar_plan_cuentas(db: Session, ruta_excel: Path) -> ResultadoImportacion
         for nivel, (codigo, nombre) in enumerate(zip(fila.codigos(), fila.nombres(), strict=True), start=1):
             clave = _clave(nivel, codigo, padre)
             nodo = existentes.get(clave)
+            es_analitica = nivel == NIVEL_ANALITICA
             if nodo is None:
                 nodo = Cuenta(
                     codigo=codigo,
                     nombre=nombre,
                     nivel=nivel,
                     elemento=fila.elemento if nivel == 1 else None,
-                    imputable=(nivel == NIVEL_ANALITICA),
+                    imputable=es_analitica,
                     parent=padre,
+                    categoria_ef=fila.categoria_ef if es_analitica else None,
+                    seccion_ef=fila.seccion_ef if es_analitica else None,
+                    partida_ef=fila.partida_ef if es_analitica else None,
+                    rubro_ef=fila.rubro_ef if es_analitica else None,
                 )
                 db.add(nodo)
                 existentes[clave] = nodo
                 resultado.cuentas_creadas += 1
-            elif nodo.nombre != nombre:
-                nodo.nombre = nombre
-                resultado.cuentas_actualizadas += 1
+            else:
+                if nodo.nombre != nombre:
+                    nodo.nombre = nombre
+                    resultado.cuentas_actualizadas += 1
+                if es_analitica:
+                    nodo.categoria_ef = fila.categoria_ef
+                    nodo.seccion_ef = fila.seccion_ef
+                    nodo.partida_ef = fila.partida_ef
+                    nodo.rubro_ef = fila.rubro_ef
 
             if padre is not None and not es_prefijo_valido(padre.codigo, codigo):
                 resultado.advertencias_prefijo.append(
