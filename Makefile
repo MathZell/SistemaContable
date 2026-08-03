@@ -7,7 +7,7 @@ migrate:
 	uv run alembic upgrade head
 
 import:
-	uv run python scripts/importar_pcge.py
+	uv run python scripts/importar.py
 
 test:
 	uv run pytest
