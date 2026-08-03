@@ -61,6 +61,15 @@ frontend/               dashboard de reportes (Fase 7)
    make run              # http://127.0.0.1:8000/salud
    ```
 
+> **Importante después de cada `make migrate`:** las migraciones de Alembic solo cambian el
+> esquema (agregan/quitan columnas), nunca rellenan datos — no pueden, porque el dato sale del
+> Excel, no de la propia base de datos. Si migras una base de datos que ya tenía filas antes de
+> que se agregara una columna nueva (p. ej. `cuenta.categoria_ef`/`seccion_ef` de la Fase 5),
+> esa columna queda en `NULL` hasta que vuelvas a correr `make import` (o el importador
+> específico, como `scripts/importar_pcge.py`) — son todos idempotentes, así que repetirlos no
+> duplica nada. Si un reporte generado (ERI/ESF/BC) te da todo en cero, esto es lo primero a
+> revisar antes de sospechar un bug: `make migrate && make import`.
+
 En PyCharm: abre la carpeta del proyecto, selecciona el intérprete `.venv` que crea `uv sync`
 (Settings → Python Interpreter → Add → Existing → `.venv/bin/python`), y usa las configuraciones
 de ejecución de pytest/uvicorn normales del IDE, o el terminal integrado con los comandos `make`.
