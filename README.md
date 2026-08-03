@@ -159,6 +159,28 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
   calcula `saldo_deudor`/`saldo_acreedor` como la diferencia entre sumas de débito y crédito —
   base para el Balance de Comprobación de la Fase 4.
 
+## Fase 4 — Balance de Comprobación
+
+- Se confirmó agregando el Libro Mayor por analítica y mes qué significa cada columna de la
+  hoja `BC` real: **"Saldos Iniciales"** es el saldo neto (deudor si es positivo, acreedor si es
+  negativo) de los movimientos de `Apertura + Enero..Abril`; **"Movimientos del mes"** son las
+  sumas brutas de débito/crédito de **Mayo** exclusivamente (no acumulado). "Sumas del Mayor" =
+  saldo inicial (ya neto) + movimientos del mes (en bruto); "Saldos del Mayor" = neteo final de
+  esas sumas. La columna "Eliminación" vale 0 en el 100% de las 155 filas reales (no hay asientos
+  de eliminación de consolidación en este Excel). Esta fórmula, verificada primero con un script
+  ad-hoc contra las 155 filas reales, cuadra al 100% dentro de tolerancia 0.01 antes de escribir
+  el generador — así que `BC` **no se importa** como fuente de verdad, solo se usa para validar.
+- El sistema genera 159 filas (una por analítica con movimientos); la hoja `BC` real solo trae
+  155 (más una fila "TOTAL", no numérica, que se descarta al leer). Las 4 analíticas que el
+  sistema calcula y el Excel no incluye son cuentas de cierre de resultado
+  (`401711` pagos a cuenta, `591112` utilidad del ejercicio, `881111` impuesto a la renta
+  corriente, `891111` utilidad) — posteriores al balance de comprobación operativo, por eso
+  SUNAT/el contador no las lista ahí. Se documenta como diferencia esperada, no como error.
+- `Σ Deudor = Σ Acreedor = S/ 14,177,930.42` en el BC generado, 0 diferencias en las 155 filas
+  comparadas contra el Excel. El BC no se persiste en una tabla propia: se calcula on-demand
+  desde `Movimiento` (`application.generar_balance_comprobacion`), evitando tener que mantener
+  sincronizado un snapshot con los movimientos.
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -174,7 +196,7 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 - [x] Fase 1 — Plan de cuentas
 - [x] Fase 2 — Comprobantes (RC/RV)
 - [x] Fase 3 — Libro Mayor y mayorización
-- [ ] Fase 4 — Balance de Comprobación
+- [x] Fase 4 — Balance de Comprobación
 - [ ] Fase 5 — Estados financieros
 - [ ] Fase 6 — Conciliación y validaciones cruzadas
 - [ ] Fase 7 — API + Dashboard + Exportadores
