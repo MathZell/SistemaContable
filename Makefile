@@ -1,4 +1,4 @@
-.PHONY: install migrate import test run lint
+.PHONY: install migrate import test run lint frontend-install frontend-run frontend-build frontend-lint
 
 install:
 	uv sync
@@ -17,3 +17,15 @@ run:
 
 lint:
 	uv run ruff check .
+
+frontend-install:
+	cd frontend && npm install
+
+frontend-run:
+	cd frontend && npm run dev
+
+frontend-build:
+	cd frontend && npm run build
+
+frontend-lint:
+	cd frontend && npm run lint
