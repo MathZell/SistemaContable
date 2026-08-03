@@ -1,0 +1,132 @@
+# Sistema Contable (PCGE Perú)
+
+Sistema de contabilidad y cierre financiero mensual que reemplaza el proceso manual en Excel:
+importa el Registro de Compras/Ventas, el Libro Mayor y el Plan de Cuentas PCGE, mayoriza,
+genera el Balance de Comprobación y los Estados Financieros (ERI/ESF), y valida todo por
+partida doble contra el Excel de origen.
+
+Ver `ESPECIFICACION.md` para el detalle completo del encargo (estructura del Excel, reglas de
+negocio, fases y criterios de aceptación).
+
+## Pila tecnológica
+
+- Backend/API: Python 3.12 + FastAPI
+- ORM + migraciones: SQLAlchemy 2.0 + Alembic
+- Validación: Pydantic v2
+- Base de datos: SQLite en desarrollo (código compatible con PostgreSQL para producción)
+- Importación de Excel: pandas + openpyxl
+- Pruebas: pytest
+- Gestor de entorno: uv
+
+## Estructura del proyecto
+
+```
+src/sistema_contable/
+  domain/            entidades y reglas de negocio (sin dependencias externas)
+  application/        casos de uso / servicios (importadores, mayorización, cierre)
+  infrastructure/
+    db/                modelos SQLAlchemy, sesión, Alembic
+    excel/             lectores de cada hoja del Excel origen
+  interfaces/
+    api/               endpoints FastAPI
+    cli/                comandos de línea de comandos
+alembic/               migraciones versionadas
+scripts/                scripts de exploración/sondeo (no tocan la BD)
+tests/
+  unit/                 pruebas de reglas de negocio
+  integration/           pruebas de importadores contra el Excel real
+config/                mapas de líneas de reporte → cuentas (YAML), Fase 5
+data/                   coloca aquí el Excel origen (no se versiona en git)
+frontend/               dashboard de reportes (Fase 7)
+```
+
+## Cómo correr el proyecto (JetBrains / terminal)
+
+1. Coloca el Excel de origen en `./data/00__Mayo_2026_-_Import_Estado_Financiero.xlsx`.
+2. Copia `.env.example` a `.env` y ajusta si hace falta.
+3. Instala dependencias:
+   ```bash
+   make install       # equivalente a: uv sync
+   ```
+4. Aplica las migraciones:
+   ```bash
+   make migrate        # equivalente a: uv run alembic upgrade head
+   ```
+5. Corre las pruebas:
+   ```bash
+   make test            # equivalente a: uv run pytest
+   ```
+6. Levanta la API:
+   ```bash
+   make run              # http://127.0.0.1:8000/salud
+   ```
+
+En PyCharm: abre la carpeta del proyecto, selecciona el intérprete `.venv` que crea `uv sync`
+(Settings → Python Interpreter → Add → Existing → `.venv/bin/python`), y usa las configuraciones
+de ejecución de pytest/uvicorn normales del IDE, o el terminal integrado con los comandos `make`.
+
+## Hallazgos de la Fase 0 (sondeo del Excel real)
+
+Sondeado con `scripts/explore_excel.py` (`uv run python scripts/explore_excel.py`). Confirma:
+
+- **41 hojas**, exactamente las descritas en la especificación (ver lista completa en
+  `tests/integration/test_explore_excel.py`, que las verifica con una prueba automatizada).
+- **`Pcge`** (1915 filas, 29 columnas): encabezados en fila 1, datos desde fila 2. Además de las
+  10 columnas jerárquicas descritas en la especificación, trae columnas derivadas útiles para
+  reportes (`Categoría`, `Elemento`, `Partidas`, `Rubros`, y las concatenaciones
+  `"código - nombre"` por nivel).
+- **`RC`** (774 filas, 28 columnas): encabezados repartidos en **3 filas** (1–3), datos desde
+  fila 4. `Cuo` con formato `AAMMNNNNN` confirmado (p. ej. `260100001` = 2026-01, correlativo 1).
+- **`RV`** (5148 filas, 22 columnas): encabezados en **2 filas** (1–2), datos desde fila 3.
+- **`LM May-26`** (47107 filas, 45 columnas): hoja gigante, encabezados en fila 1, datos desde
+  fila 2. `Cuenta Contable` viene como `"101111\xa0Caja Soles"` (con espacio irrompible, no
+  espacio normal — el importador debe normalizarlo). También trae ya una columna `Analítica`
+  con formato `"101111 - caja soles"`.
+- **`BC` / `BC (Bal)`** (169 y 173 filas, 20 columnas): encabezados en 2 filas (1–2), datos desde
+  fila 3. Confirma las columnas: Saldos Iniciales (Deudor/Acreedor), Movimientos del mes
+  (Debe/Haber), Eliminación (Debe/Haber), Sumas del Mayor (Deudor/Acreedor), Saldos del Mayor
+  (Deudor/Acreedor), y columnas adicionales de clasificación (Activo/Pasivo/Pérdidas/Ganancias).
+- **`ESF`** y **`ERI General` / `ERI Mensual`**: encabezados de negocio en filas 2–7 (nombre de
+  empresa, título, período, "Expresado en Miles de Soles"), fila de encabezados de columnas en
+  fila 9 (ESF) o fila 7 (ERI). Las líneas son jerárquicas por **indentación textual**, sin una
+  columna de nivel explícita: las hojas de detalle contienen filas de agrupador (sin código) y
+  filas hoja con formato `"código - nombre"` (p. ej. `701111 - ventas generales`). Por eso el
+  mapa líneas→cuentas de la Fase 5 se define a mano en YAML, no se infiere automáticamente del
+  Excel.
+- **`Conc. Bco.`** (73 filas, 12 columnas): una columna por cuenta bancaria desde la columna E
+  (fila 7), con la fila `SALDO SEGÚN ESTADO` y las partidas `A.1..A.3` / `B.1..B.3`. Además trae,
+  más abajo en la misma hoja, detalle de movimientos por partida (fecha/documento/concepto).
+- **`LM vs BC`**: tabla dinámica de saldos por analítica y mes (Apertura..Mayo, Total) junto a una
+  segunda tabla con la diferencia contra BC — confirma el patrón que replican las hojas numeradas.
+- **Hojas numeradas** (`10`, `12`, ... `59`): confirman el patrón de 3 columnas
+  `Descripción | Mayor | BC | Conc. Banc.` desde la fila 3/4, una fila por analítica.
+- **`Inv.`** (46801 filas) y **`Prov. Clientes`** (34522 filas): confirmadas como hojas de apoyo,
+  no forman parte del ciclo contable central (no se prioriza su importación en las fases 1–6).
+- Nota: la hoja `Conc. Bco.` titula la empresa como "Maquinarias del Perú HRI S.A.C.", mientras
+  que `ESF`/`ERI General` titulan "Import Export Pucallpa S.A.C." — inconsistencia del Excel
+  origen (posible plantilla reutilizada entre entidades del grupo); no afecta la estructura de
+  columnas, se deja documentado para no interpretarlo como error del importador.
+
+El archivo de origen contiene datos reales de negocio (razones sociales, RUC, importes). Por eso
+`data/*.xlsx` está en `.gitignore`: no se versiona en el repositorio.
+
+## Convenciones
+
+- Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
+  centralizado en `sistema_contable.config`.
+- Arquitectura por capas (`domain` no depende de `infrastructure` ni de `interfaces`).
+- Dominio nombrado en español (`cuenta`, `analitica`, `comprobante`, `movimiento`,
+  `balance_comprobacion`) para que sea legible por contadores.
+- Migraciones versionadas con Alembic; nunca se crean tablas a mano.
+
+## Estado actual
+
+- [x] Fase 0 — Exploración y andamiaje
+- [ ] Fase 1 — Plan de cuentas
+- [ ] Fase 2 — Comprobantes (RC/RV)
+- [ ] Fase 3 — Libro Mayor y mayorización
+- [ ] Fase 4 — Balance de Comprobación
+- [ ] Fase 5 — Estados financieros
+- [ ] Fase 6 — Conciliación y validaciones cruzadas
+- [ ] Fase 7 — API + Dashboard + Exportadores
+- [ ] Fase 8 — Pulido
