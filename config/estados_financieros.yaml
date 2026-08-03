@@ -1,0 +1,34 @@
+# Mapa de líneas de reporte -> filtros sobre la clasificación de estados financieros de
+# la cuenta (categoria_ef/seccion_ef/partida_ef/rubro_ef, poblada en la Fase 1 desde las
+# columnas Categoría/Elemento/Partidas/Rubros de la hoja `Pcge`). No se deriva del código
+# de cuenta: hay analíticas cuya clasificación económica no coincide con el prefijo de su
+# código PCGE (ver README, hallazgos de la Fase 5 — caso 422111 "anticipos a proveedores").
+#
+# `signo` indica cómo netear los movimientos de las cuentas que caen en esa línea:
+#   acreedor -> credito - debito (Ingresos, Pasivo, Patrimonio)
+#   deudor   -> debito - credito (Activo, Costos, Gastos)
+
+eri:
+  ingresos_actividades_ordinarias:
+    categoria_ef: Resultados
+    rubro_ef: Ventas
+    signo: acreedor
+  costo_de_ventas:
+    categoria_ef: Resultados
+    rubro_ef: Costo de Ventas
+    signo: acreedor
+
+esf:
+  total_activo:
+    categoria_ef: Balance
+    seccion_ef: Activo
+    signo: deudor
+  total_patrimonio:
+    categoria_ef: Balance
+    seccion_ef: Pasivo y Patrimonio
+    partida_ef: Patrimonio
+    signo: acreedor
+  total_pasivo_y_patrimonio:
+    categoria_ef: Balance
+    seccion_ef: Pasivo y Patrimonio
+    signo: acreedor

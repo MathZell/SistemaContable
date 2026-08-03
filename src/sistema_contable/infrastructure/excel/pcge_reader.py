@@ -22,6 +22,17 @@ COL_SUB_DIVIS, COL_NOMBRE_SUB_DIVIS = 6, 7
 COL_ANAL, COL_NOMBRE_ANAL = 8, 9
 COL_ELEMENTO = 11
 
+# Columnas de clasificación para estados financieros (Fase 5): no forman parte del árbol
+# PCGE en sí, son la clasificación ERI/ESF que ya trae el Excel por analítica. Ej.: la
+# cuenta 422111 "anticipos a proveedores" está codificada bajo la clase PCGE 42 (Cuentas
+# por Pagar, normalmente Pasivo) pero aquí Categoría=Balance/Elemento=Activo la marca
+# correctamente como Activo — por eso no se puede derivar la sección ESF solo del prefijo
+# del código de cuenta, hay que usar esta clasificación explícita.
+COL_CATEGORIA_EF = 12
+COL_SECCION_EF = 13
+COL_PARTIDA_EF = 14
+COL_RUBRO_EF = 15
+
 
 @dataclass(frozen=True)
 class FilaPcge:
@@ -36,6 +47,10 @@ class FilaPcge:
     anal: str
     nombre_analitica: str
     elemento: str | None
+    categoria_ef: str | None
+    seccion_ef: str | None
+    partida_ef: str | None
+    rubro_ef: str | None
 
     def codigos(self) -> list[str]:
         """Códigos de los 5 niveles, en el orden dado por la fila (mayor a menor)."""
@@ -82,6 +97,10 @@ def leer_pcge(ruta_excel: Path) -> Iterator[FilaPcge]:
                 anal=_codigo(fila[COL_ANAL]),
                 nombre_analitica=_texto(fila[COL_NOMBRE_ANAL]),
                 elemento=str(elemento).strip() if elemento is not None else None,
+                categoria_ef=_texto(fila[COL_CATEGORIA_EF]) or None,
+                seccion_ef=_texto(fila[COL_SECCION_EF]) or None,
+                partida_ef=_texto(fila[COL_PARTIDA_EF]) or None,
+                rubro_ef=_texto(fila[COL_RUBRO_EF]) or None,
             )
     finally:
         wb.close()

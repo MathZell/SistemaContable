@@ -38,6 +38,15 @@ class Cuenta(Base):
     imputable: Mapped[bool] = mapped_column(default=False)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("cuenta.id"), default=None)
 
+    # Clasificación para estados financieros (Fase 5), solo poblada en analíticas (nivel 5):
+    # viene tal cual del Excel (columnas Categoría/Elemento/Partidas/Rubros de la hoja Pcge),
+    # no se deriva del código de cuenta porque hay excepciones reales (ver docstring arriba
+    # sobre 422111, codificada bajo Cta=42 pero clasificada como Activo, no Pasivo).
+    categoria_ef: Mapped[str | None] = mapped_column(default=None)
+    seccion_ef: Mapped[str | None] = mapped_column(default=None)
+    partida_ef: Mapped[str | None] = mapped_column(default=None)
+    rubro_ef: Mapped[str | None] = mapped_column(default=None)
+
     parent: Mapped[Cuenta | None] = relationship(remote_side=[id], back_populates="hijos")
     hijos: Mapped[list[Cuenta]] = relationship(back_populates="parent")
 
