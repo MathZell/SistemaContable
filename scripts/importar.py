@@ -10,6 +10,7 @@ from sistema_contable.application.importar_comprobantes import (
     importar_registro_compras,
     importar_registro_ventas,
 )
+from sistema_contable.application.importar_conciliacion_bancaria import importar_conciliacion_bancaria
 from sistema_contable.application.importar_libro_mayor import importar_libro_mayor
 from sistema_contable.application.importar_plan_cuentas import importar_plan_cuentas
 from sistema_contable.config import settings
@@ -44,6 +45,13 @@ def main() -> None:
             f"Libro Mayor: {resultado_lm.creados} movimientos creados, "
             f"{len(resultado_lm.analiticas_no_encontradas)} analíticas no encontradas, "
             f"{len(resultado_lm.partidas_invalidas)} partidas inválidas"
+        )
+
+        resultado_cb = importar_conciliacion_bancaria(db, settings.excel_path)
+        db.commit()
+        print(
+            f"Conciliación Bancaria: {resultado_cb.creadas} creadas, "
+            f"{len(resultado_cb.no_cuadran)} no cuadran"
         )
 
 

@@ -153,3 +153,26 @@ class ComprobanteVenta(Base):
     importe_total: Mapped[Importe]
     tipo_cambio: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), default=None)
     cuadra: Mapped[bool] = mapped_column(default=True)
+
+
+class ConciliacionBancaria(Base):
+    """Conciliación bancaria de una cuenta (hoja `Conc. Bco.`): saldo según estado de
+    cuenta bancario vs. saldo según libros, y las partidas que explican la diferencia.
+    """
+
+    __tablename__ = "conciliacion_bancaria"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cuenta_id: Mapped[int] = mapped_column(ForeignKey("cuenta.id"), unique=True, index=True)
+    nombre_banco: Mapped[str]
+    saldo_segun_estado: Mapped[Importe]
+    remesas_transito: Mapped[Importe]
+    cargos_banco_no_registrados: Mapped[Importe]
+    cargos_libros_no_registrados: Mapped[Importe]
+    cheques_girados_no_cobrados: Mapped[Importe]
+    abonos_banco_no_cargados: Mapped[Importe]
+    abonos_libros_no_cargados: Mapped[Importe]
+    saldo_segun_libros: Mapped[Importe]
+    cuadra: Mapped[bool] = mapped_column(default=True)
+
+    cuenta: Mapped[Cuenta] = relationship()
