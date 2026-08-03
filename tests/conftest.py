@@ -10,6 +10,7 @@ from sistema_contable.application.importar_comprobantes import (
     importar_registro_compras,
     importar_registro_ventas,
 )
+from sistema_contable.application.importar_conciliacion_bancaria import importar_conciliacion_bancaria
 from sistema_contable.application.importar_libro_mayor import importar_libro_mayor
 from sistema_contable.application.importar_plan_cuentas import importar_plan_cuentas
 from sistema_contable.config import settings
@@ -34,6 +35,8 @@ def db_importada_completa() -> Iterator[Session]:
     importar_registro_ventas(db, settings.excel_path)
     db.commit()
     importar_libro_mayor(db, settings.excel_path)
+    db.commit()
+    importar_conciliacion_bancaria(db, settings.excel_path)
     db.commit()
     try:
         yield db

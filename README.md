@@ -212,6 +212,38 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
   S/ 1,301,841.41`, coinciden con el Excel; se verifica además la identidad contable
   Activo = Pasivo + Patrimonio sobre los valores generados por el propio sistema.
 
+## Fase 6 — Conciliación bancaria y validaciones cruzadas
+
+- **`Conc. Bco.`**: el bloque resumen (filas 7-15) trae `SALDO SEGÚN ESTADO`, seis partidas
+  conciliatorias (`A.1..A.3`, `B.1..B.3`) y `SALDO SEGÚN LIBROS`, una columna por cada una de
+  las 8 cuentas bancarias/caja. Se verificó antes de programar que
+  `Libros = Estado + suma directa de las 6 partidas` (sin invertir signos pese a los
+  prefijos `(+)`/`(−)` de la hoja: el signo correcto ya viene cargado en el valor) — cuadra
+  exacto en las 8 cuentas. Aunque las etiquetas de fila dicen "AL 30/04/2026", los valores
+  corresponden al cierre de **Mayo** (coinciden con el saldo de mayor de esas cuentas al cierre
+  del período, no con su saldo a fin de abril): es otra etiqueta desactualizada del Excel
+  origen, como el nombre de empresa de la Fase 0 o "Miles de Soles" de la Fase 5; no se corrige
+  el dato, se documenta.
+- **Las "hojas numeradas" no tienen el formato uniforme de 4 columnas que describe la
+  especificación.** Solo la hoja `10` (clase Efectivo) trae la tabla limpia
+  `Descripción | Mayor | BC | Conc. Banc.` que describe el prompt maestro. Las otras 17 hojas
+  con cruces (`12,13,14,16,17,18,28,29,37,40,41,42,43,46,47,50,59`) traen en cambio el detalle
+  de movimientos de cada analítica seguido de un mini bloque de verificación con filas marcadas
+  literalmente `Total`/`BC`/`Diario` en las columnas L-N. Dos hojas más (`20`, `33`) no son
+  cruces de analítica en absoluto: `20` es un pivote de costo de inventario por mes/operación y
+  `33` es el detalle de activo fijo — se excluyen de la validación cruzada. El sistema reproduce
+  ambos formatos reales: `infrastructure.excel.cruces_reader.leer_cruce_efectivo` (hoja `10`) y
+  `leer_marcadores_bc` (escaneo genérico de las filas `BC` en las otras 17).
+- **Resultado de los cruces**: los 46 marcadores `BC` de las 17 hojas coinciden al 100% con el
+  Balance de Comprobación generado en la Fase 4 (una validación independiente, porque lee una
+  región completamente distinta del Excel a la hoja `BC`). De las 8 cuentas de la hoja `10`
+  (24 comparaciones: Mayor/BC/Conc.Banc), solo hay **1 diferencia esperada**: la cuenta `104124`
+  (BCP USD) aparece en dólares nativos en `Conc. Bco.` pero convertida a soles (TC≈3.412) en la
+  columna "Conc. Banc." de la hoja `10` — inconsistencia de unidades entre dos hojas del propio
+  Excel, no un error del sistema; documentada y afirmada explícitamente en la prueba, no oculta.
+- **ERI por sucursal sigue pendiente** (ver Fase 5): no se encontró en esta fase un campo
+  adicional que permita reconstruirlo de forma confiable.
+
 ## Convenciones
 
 - Todos los importes usan `Decimal`, nunca `float`; redondeo `ROUND_HALF_UP` a 2 decimales
@@ -229,6 +261,6 @@ controlados". El importador es idempotente: una segunda ejecución no crea filas
 - [x] Fase 3 — Libro Mayor y mayorización
 - [x] Fase 4 — Balance de Comprobación
 - [x] Fase 5 — Estados financieros (ERI General y ESF; ERI por sucursal pendiente, ver hallazgos)
-- [ ] Fase 6 — Conciliación y validaciones cruzadas
+- [x] Fase 6 — Conciliación y validaciones cruzadas
 - [ ] Fase 7 — API + Dashboard + Exportadores
 - [ ] Fase 8 — Pulido
